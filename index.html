@@ -1,0 +1,31 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cesta barata</title>
+<style>:root{color-scheme:light dark}body{font:16px system-ui;max-width:560px;margin:auto;padding:12px}input,select,button{font-size:16px;padding:8px;margin:2px 0}#q,select{width:100%;box-sizing:border-box}.r{display:flex;gap:8px;align-items:center;border-bottom:1px solid #8886;padding:8px 0}.r span{flex:1}img{width:56px;height:56px;object-fit:contain}.f input{width:70px}</style>
+<h1>Cesta barata</h1><input id="q" type="search" placeholder="Buscar, p. ej. leche kaiku"><select id="c"></select><div id="res"></div>
+<h2>Mi cesta</h2><div id="cart"></div><h3>Envío: coste y gratis desde (€)</h3><div id="fees"></div><h2 id="tot"></h2>
+<script>
+const $=i=>document.getElementById(i),eur=n=>n.toFixed(2)+" €",S=["Mercadona","Consum","Dia"];
+const F={Mercadona:[8.2,0,60],Consum:[0,0,0],Dia:[4.99,100,0]};
+let D=[],cart=[];try{cart=JSON.parse(localStorage.cesta||"[]")}catch(e){}
+const norm=t=>t.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+const words=t=>new Set(norm(t).match(/[a-z0-9]+/g).filter(w=>w.length>2&&!["brik","botella","pack"].includes(w)));
+function sim(a,b){const n=[...a.w].filter(x=>b.w.has(x)).length;return n/(a.w.size+b.w.size-n)}
+const size=p=>p.p/p.up;
+const near=(a,b)=>a.u==b.u&&Math.abs(size(a)-size(b))<=size(a)*.05;
+function el(p,label,fn,extra){const d=document.createElement("div");d.className="r";const im=new Image();im.src=p.i||"";im.alt="";im.loading="lazy";const s=document.createElement("span");s.textContent=`${p.n} · ${p.s} · ${eur(p.p)} (${eur(p.up)}/${p.u}) ${extra||""}`;const b=document.createElement("button");b.textContent=label;b.onclick=fn;d.append(im,s,b);return d}
+function search(){const t=norm($("q").value).split(" ").filter(Boolean),c=$("c").value;$("res").replaceChildren();if(!t.length&&!c)return;
+D.filter(p=>(!c||p.c==c)&&t.every(w=>norm(p.n).includes(w))).sort((a,b)=>a.up-b.up).slice(0,40).forEach(p=>$("res").append(el(p,"+",()=>{cart.push({...p,q:1,w:undefined});draw()})))}
+function draw(){try{localStorage.cesta=JSON.stringify(cart)}catch(e){}$("cart").replaceChildren();
+const items=cart.map((c,i)=>{const b={...c,w:words(c.n)};const same=D.filter(p=>near(b,p)&&sim(b,p)>=.8);const opts={};[c,...same].forEach(p=>{if(!opts[p.s]||p.p<opts[p.s].p)opts[p.s]=p});
+$("cart").append(el(c,"Quitar",()=>{cart.splice(i,1);draw()},"× "+c.q));
+const m=document.createElement("button");m.textContent="Añadir otra unidad";m.onclick=()=>{c.q++;draw()};$("cart").append(m);
+const min=Math.min(...Object.values(opts).map(p=>p.p));
+D.filter(p=>near(b,p)&&p.p<min&&sim(b,p)>=.4&&sim(b,p)<.8).sort((x,y)=>sim(b,y)-sim(b,x)).slice(0,2).forEach(p=>$("cart").append(el(p,"Cambiar",()=>{cart[i]={...p,q:c.q,w:undefined};draw()},"· alternativa")));
+return{q:c.q,opts}});
+let best;for(let m=1;m<8;m++){const set=S.filter((_,j)=>m>>j&1),sub={},lines=[];let ok=true;
+for(const it of items){const o=set.map(s=>it.opts[s]).filter(Boolean).sort((a,b)=>a.p-b.p)[0];if(!o){ok=false;break}sub[o.s]=(sub[o.s]||0)+o.p*it.q;lines.push(`${it.q} × ${o.n} en ${o.s}`)}
+let total=0;for(const s in sub){const[f,free,min]=F[s];if(sub[s]<min)ok=false;total+=sub[s]+(free&&sub[s]>=free?0:f)}
+if(ok&&(!best||total<best.total))best={total,lines}}
+$("tot").style.whiteSpace="pre-line";$("tot").textContent=!cart.length?"":best?`Total con envío: ${eur(best.total)}\n${best.lines.join("\n")}`:"No se llega al pedido mínimo (Mercadona: 60 €)"}
+S.forEach(s=>{const d=document.createElement("div");d.className="f";d.append(s+" ");[0,1].forEach(k=>{const i=document.createElement("input");i.type="number";i.value=F[s][k];i.oninput=()=>{F[s][k]=+i.value;draw()};d.append(i)});$("fees").append(d)});
+fetch("data.json").then(r=>r.json()).then(d=>{D=d.map(p=>({...p,w:words(p.n)})).filter(p=>p.up>0);$("c").append(new Option("Todas las categorías",""));[...new Set(D.map(p=>p.c))].sort().forEach(c=>$("c").append(new Option(c)));$("c").onchange=$("q").oninput=search;draw()}).catch(()=>$("res").textContent="Aún no hay precios: ejecuta «Actualizar precios» en GitHub.");
+</script></html>
