@@ -1,6 +1,6 @@
 <!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cesta barata</title>
-<style>:root{color-scheme:light dark}body{font:16px system-ui;max-width:560px;margin:auto;padding:12px}input,select,button{font-size:16px;padding:8px;margin:2px 0}#q,select{width:100%;box-sizing:border-box}.r{display:flex;gap:8px;align-items:center;border-bottom:1px solid #8886;padding:8px 0}.r span{flex:1}img{width:56px;height:56px;object-fit:contain}.f input{width:70px}</style>
-<h1>Cesta barata</h1><input id="q" type="search" placeholder="Buscar, p. ej. leche kaiku"><select id="c"></select><div id="res"></div>
+<style>:root{color-scheme:light dark}body{font:16px system-ui;max-width:560px;margin:auto;padding:12px}input,select,button{font-size:16px;padding:8px;margin:2px 0}#q,select{width:100%;box-sizing:border-box}.r{display:flex;gap:8px;align-items:center;border-bottom:1px solid #8886;padding:8px 0}.r span{flex:1}img{width:56px;height:56px;object-fit:contain}.f input{width:70px}#bar{position:fixed;left:0;right:0;bottom:0;padding:14px 14px calc(14px + env(safe-area-inset-bottom));background:#08704a;color:#fff;text-align:center;font-weight:700;text-decoration:none}body{padding-bottom:90px}</style>
+<h1>Cesta barata</h1><a id="bar" href="#cart">Cesta vacía</a><label><input type="checkbox" id="home" checked> Entrega a domicilio</label><input id="q" type="search" placeholder="Buscar, p. ej. leche kaiku"><select id="c"></select><div id="res"></div>
 <h2>Mi cesta</h2><div id="cart"></div><h3>Envío: coste y gratis desde (€)</h3><div id="fees"></div><h2 id="tot"></h2><h2>Todo en un solo súper</h2><div id="one"></div>
 <script>
 const $=i=>document.getElementById(i),eur=n=>n.toFixed(2)+" €",S=["Mercadona","Consum","Dia"];
@@ -13,25 +13,26 @@ const size=p=>p.p/p.up;
 const near=(a,b)=>a.u==b.u&&Math.abs(size(a)-size(b))<=size(a)*.05;
 function el(p,label,fn,extra){const d=document.createElement("div");d.className="r";const im=new Image();im.src=p.i||"";im.alt="";im.loading="lazy";const s=document.createElement("span");s.textContent=`${p.n} · ${p.s} · ${eur(p.p)} (${eur(p.up)}/${p.u}) ${extra||""}`;const b=document.createElement("button");b.textContent=label;b.onclick=fn;d.append(im,s,b);return d}
 function search(){const t=norm($("q").value).split(" ").filter(Boolean),c=$("c").value;$("res").replaceChildren();if(!t.length&&!c)return;
-D.filter(p=>(!c||p.c==c)&&t.every(w=>norm(p.n).includes(w))).sort((a,b)=>a.up-b.up).slice(0,40).forEach(p=>$("res").append(el(p,"+",()=>{cart.push({...p,q:1,w:undefined});draw()})))}
+D.filter(p=>(!c||p.c==c)&&t.every(w=>norm(p.n).includes(w))).sort((a,b)=>a.up-b.up).slice(0,40).forEach(p=>$("res").append(el(p,"+",()=>{const x=cart.find(c=>c.s==p.s&&c.n==p.n&&c.p==p.p);x?x.q++:cart.push({...p,q:1,w:undefined});draw()})))}
 function draw(){try{localStorage.cesta=JSON.stringify(cart)}catch(e){}$("cart").replaceChildren();
 const items=cart.map((c,i)=>{const b={...c,w:words(c.n)};const same=D.filter(p=>near(b,p)&&sim(b,p)>=.8);const opts={};[c,...same].forEach(p=>{if(!opts[p.s]||p.p<opts[p.s].p)opts[p.s]=p});
 $("cart").append(el(c,"Quitar",()=>{cart.splice(i,1);draw()},"× "+c.q));
-const m=document.createElement("button");m.textContent="Añadir otra unidad";m.onclick=()=>{c.q++;draw()};$("cart").append(m);
+const m=document.createElement("button");m.textContent="Añadir otra unidad";m.onclick=()=>{c.q++;draw()};$("cart").append(m);const l=document.createElement("button");l.textContent="Quitar una unidad";l.onclick=()=>{if(--c.q<1)cart.splice(i,1);draw()};$("cart").append(l);
 const min=Math.min(...Object.values(opts).map(p=>p.p));
 D.filter(p=>near(b,p)&&p.p<min&&sim(b,p)>=.4&&sim(b,p)<.8).sort((x,y)=>sim(b,y)-sim(b,x)).slice(0,2).forEach(p=>$("cart").append(el(p,"Cambiar",()=>{cart[i]={...p,q:c.q,w:undefined};draw()},"· alternativa")));
 const sim1={};D.filter(p=>near(b,p)&&sim(b,p)>=.4).sort((x,y)=>sim(b,y)-sim(b,x)||x.p-y.p).forEach(p=>{if(!sim1[p.s])sim1[p.s]=p});
 return{q:c.q,opts,all:{...sim1,...opts}}});
 let best;for(let m=1;m<8;m++){const set=S.filter((_,j)=>m>>j&1),sub={},lines=[];let ok=true;
 for(const it of items){const o=set.map(s=>it.opts[s]).filter(Boolean).sort((a,b)=>a.p-b.p)[0];if(!o){ok=false;break}sub[o.s]=(sub[o.s]||0)+o.p*it.q;lines.push(`${it.q} × ${o.n} en ${o.s}`)}
-let total=0;for(const s in sub){const[f,free,min]=F[s];if(sub[s]<min)ok=false;total+=sub[s]+(free&&sub[s]>=free?0:f)}
+let total=0;for(const s in sub){const[f,free,min]=F[s];const h=$("home").checked;if(h&&sub[s]<min)ok=false;total+=sub[s]+(!h||free&&sub[s]>=free?0:f)}
 if(ok&&(!best||total<best.total))best={total,lines}}
-$("tot").style.whiteSpace="pre-line";$("tot").textContent=!cart.length?"":best?`Total con envío: ${eur(best.total)}\n${best.lines.join("\n")}`:"No se llega al pedido mínimo (Mercadona: 60 €)";
-$("one").replaceChildren();if(cart.length)S.forEach(s=>{let sum=0,miss=0;const det=document.createElement("details"),h=document.createElement("summary");det.append(h);
+$("tot").style.whiteSpace="pre-line";$("tot").textContent=!cart.length?"":best?`Total con envío: ${eur(best.total)}\n${best.lines.join("\n")}`:"No se llega al pedido mínimo a domicilio. Desmarca «Entrega a domicilio» o añade más.";
+const n=cart.reduce((a,c)=>a+c.q,0);$("bar").textContent=n?`${n} en la cesta · ${eur(cart.reduce((a,c)=>a+c.p*c.q,0))} · Ver`:"Cesta vacía";$("one").replaceChildren();if(cart.length)S.forEach(s=>{let sum=0,miss=0;const det=document.createElement("details"),h=document.createElement("summary");det.append(h);
 items.forEach((it,i)=>{const p=it.all[s],l=document.createElement("p");if(p){sum+=p.p*it.q;l.textContent=`${it.q} × ${p.n}: ${eur(p.p*it.q)}${it.opts[s]?"":" (similar)"}`}else{miss++;l.textContent=`Sin equivalente: ${cart[i].n}`}det.append(l)});
-const[f,free,min]=F[s],env=free&&sum>=free?0:f;
-h.textContent=`${s}: `+(miss?`${eur(sum)} sin envío, faltan ${miss} productos`:sum<min?`${eur(sum)}, no llega al mínimo de ${eur(min)}`:`${eur(sum+env)} con envío`);$("one").append(det)})
+const[f,free,min]=F[s],h2=$("home").checked,env=!h2||free&&sum>=free?0:f;
+h.textContent=`${s}: `+(miss?`${eur(sum)} sin envío, faltan ${miss} productos`:h2&&sum<min?`${eur(sum)}, no llega al mínimo de ${eur(min)}`:`${eur(sum+env)} ${h2?"con envío":"en tienda"}`);$("one").append(det)})
 }
 S.forEach(s=>{const d=document.createElement("div");d.className="f";d.append(s+" ");[0,1].forEach(k=>{const i=document.createElement("input");i.type="number";i.value=F[s][k];i.oninput=()=>{F[s][k]=+i.value;draw()};d.append(i)});$("fees").append(d)});
+$("home").onchange=draw;
 fetch("data.json").then(r=>r.json()).then(d=>{D=d.map(p=>({...p,w:words(p.n)})).filter(p=>p.up>0);$("c").append(new Option("Todas las categorías",""));[...new Set(D.map(p=>p.c))].sort().forEach(c=>$("c").append(new Option(c)));$("c").onchange=$("q").oninput=search;draw()}).catch(()=>$("res").textContent="Aún no hay precios: ejecuta «Actualizar precios» en GitHub.");
 </script></html>
