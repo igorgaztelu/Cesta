@@ -21,8 +21,8 @@ def mercadona():
                 for p in sub.get("products",[]):
                     x=p["price_instructions"]
                     yield P("Mercadona",p["display_name"],sec["name"],x["unit_price"],x.get("reference_price") or x["bulk_price"],x.get("reference_format"),p.get("thumbnail"))
-def consum():
-    api="https://tienda.consum.es/api/rest/V1.0"
+def aktios(chain,host):
+    api=f"https://{host}/api/rest/V1.0"
     top={}
     def walk(n,name):
         top[n["id"]]=name
@@ -39,8 +39,11 @@ def consum():
             name=(info.get("description") or info.get("name"))+" "+((info.get("brand") or {}).get("name") or "")
             cat=next((top[c["id"]] for c in p["categories"] if c["id"] in top),"Otros")
             media=p.get("media") or [{}]
-            yield P("Consum",name,cat,v["centAmount"],v["centUnitAmount"],p["priceData"]["unitPriceUnitType"],media[0].get("url") or info.get("imageURL"))
+            yield P(chain,name,cat,v["centAmount"],v["centUnitAmount"],p["priceData"]["unitPriceUnitType"],media[0].get("url") or info.get("imageURL"))
         more=d["hasMore"]; off+=100
+def consum(): return aktios("Consum","tienda.consum.es")
+def bm(): return aktios("BM","www.online.bmsupermercados.es")
+def amara(): return aktios("Super Amara","www.online.superamara.com")
 def dia():
     site="https://www.dia.es"
     html=get(site+"/huevos-leche-y-mantequilla/c/L108",True)
@@ -57,7 +60,7 @@ def dia():
                     x=p.get("prices")
                     if x: yield P("Dia",p["display_name"],a["name"],x["price"],x["price_per_unit"],x.get("measure_unit"),site+p["image"])
 out={}
-for f in (mercadona,consum,dia):
+for f in (mercadona,consum,dia,bm,amara):
     try:
         items=list(f())
         for p in items: out[(p["s"],p["n"],p["p"])]=p

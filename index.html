@@ -3,8 +3,8 @@
 <h1>Cesta barata</h1><a id="bar" href="#cart">Cesta vacía</a><label><input type="checkbox" id="home" checked> Entrega a domicilio</label><input id="q" type="search" placeholder="Buscar, p. ej. leche kaiku"><select id="c"></select><div id="res"></div>
 <h2>Mi cesta</h2><div id="cart"></div><h3>Envío: coste y gratis desde (€)</h3><div id="fees"></div><h2 id="tot"></h2><h2>Todo en un solo súper</h2><div id="one"></div>
 <script>
-const $=i=>document.getElementById(i),eur=n=>n.toFixed(2)+" €",S=["Mercadona","Consum","Dia"];
-const F={Mercadona:[8.2,0,60],Consum:[0,0,0],Dia:[4.99,100,0]};
+const $=i=>document.getElementById(i),eur=n=>n.toFixed(2)+" €",S=["Mercadona","Consum","Dia","BM","Super Amara"];
+const F={Mercadona:[8.2,0,60],Consum:[0,0,0],Dia:[4.99,100,0],BM:[0,0,0],"Super Amara":[0,0,0]};
 let D=[],cart=[];try{cart=JSON.parse(localStorage.cesta||"[]")}catch(e){}
 const norm=t=>t.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
 const words=t=>new Set(norm(t).match(/[a-z0-9]+/g).filter(w=>w.length>2&&!["brik","botella","pack"].includes(w)));
@@ -22,7 +22,7 @@ const min=Math.min(...Object.values(opts).map(p=>p.p));
 D.filter(p=>near(b,p)&&p.p<min&&sim(b,p)>=.4&&sim(b,p)<.8).sort((x,y)=>sim(b,y)-sim(b,x)).slice(0,2).forEach(p=>$("cart").append(el(p,"Cambiar",()=>{cart[i]={...p,q:c.q,w:undefined};draw()},"· alternativa")));
 const sim1={};D.filter(p=>near(b,p)&&sim(b,p)>=.4).sort((x,y)=>sim(b,y)-sim(b,x)||x.p-y.p).forEach(p=>{if(!sim1[p.s])sim1[p.s]=p});
 return{q:c.q,opts,all:{...sim1,...opts}}});
-let best;for(let m=1;m<8;m++){const set=S.filter((_,j)=>m>>j&1),sub={},lines=[];let ok=true;
+let best;for(let m=1;m<1<<S.length;m++){const set=S.filter((_,j)=>m>>j&1),sub={},lines=[];let ok=true;
 for(const it of items){const o=set.map(s=>it.opts[s]).filter(Boolean).sort((a,b)=>a.p-b.p)[0];if(!o){ok=false;break}sub[o.s]=(sub[o.s]||0)+o.p*it.q;lines.push(`${it.q} × ${o.n} en ${o.s}`)}
 let total=0;for(const s in sub){const[f,free,min]=F[s];const h=$("home").checked;if(h&&sub[s]<min)ok=false;total+=sub[s]+(!h||free&&sub[s]>=free?0:f)}
 if(ok&&(!best||total<best.total))best={total,lines}}
