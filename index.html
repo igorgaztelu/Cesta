@@ -1,7 +1,7 @@
 <!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cesta barata</title>
 <style>:root{color-scheme:light dark}body{font:16px system-ui;max-width:560px;margin:auto;padding:12px}input,select,button{font-size:16px;padding:8px;margin:2px 0}#q,select{width:100%;box-sizing:border-box}.r{display:flex;gap:8px;align-items:center;border-bottom:1px solid #8886;padding:8px 0}.r span{flex:1}img{width:56px;height:56px;object-fit:contain}.f input{width:70px}</style>
 <h1>Cesta barata</h1><input id="q" type="search" placeholder="Buscar, p. ej. leche kaiku"><select id="c"></select><div id="res"></div>
-<h2>Mi cesta</h2><div id="cart"></div><h3>Envío: coste y gratis desde (€)</h3><div id="fees"></div><h2 id="tot"></h2>
+<h2>Mi cesta</h2><div id="cart"></div><h3>Envío: coste y gratis desde (€)</h3><div id="fees"></div><h2 id="tot"></h2><h2>Todo en un solo súper</h2><div id="one"></div>
 <script>
 const $=i=>document.getElementById(i),eur=n=>n.toFixed(2)+" €",S=["Mercadona","Consum","Dia"];
 const F={Mercadona:[8.2,0,60],Consum:[0,0,0],Dia:[4.99,100,0]};
@@ -20,12 +20,18 @@ $("cart").append(el(c,"Quitar",()=>{cart.splice(i,1);draw()},"× "+c.q));
 const m=document.createElement("button");m.textContent="Añadir otra unidad";m.onclick=()=>{c.q++;draw()};$("cart").append(m);
 const min=Math.min(...Object.values(opts).map(p=>p.p));
 D.filter(p=>near(b,p)&&p.p<min&&sim(b,p)>=.4&&sim(b,p)<.8).sort((x,y)=>sim(b,y)-sim(b,x)).slice(0,2).forEach(p=>$("cart").append(el(p,"Cambiar",()=>{cart[i]={...p,q:c.q,w:undefined};draw()},"· alternativa")));
-return{q:c.q,opts}});
+const sim1={};D.filter(p=>near(b,p)&&sim(b,p)>=.4).sort((x,y)=>sim(b,y)-sim(b,x)||x.p-y.p).forEach(p=>{if(!sim1[p.s])sim1[p.s]=p});
+return{q:c.q,opts,all:{...sim1,...opts}}});
 let best;for(let m=1;m<8;m++){const set=S.filter((_,j)=>m>>j&1),sub={},lines=[];let ok=true;
 for(const it of items){const o=set.map(s=>it.opts[s]).filter(Boolean).sort((a,b)=>a.p-b.p)[0];if(!o){ok=false;break}sub[o.s]=(sub[o.s]||0)+o.p*it.q;lines.push(`${it.q} × ${o.n} en ${o.s}`)}
 let total=0;for(const s in sub){const[f,free,min]=F[s];if(sub[s]<min)ok=false;total+=sub[s]+(free&&sub[s]>=free?0:f)}
 if(ok&&(!best||total<best.total))best={total,lines}}
-$("tot").style.whiteSpace="pre-line";$("tot").textContent=!cart.length?"":best?`Total con envío: ${eur(best.total)}\n${best.lines.join("\n")}`:"No se llega al pedido mínimo (Mercadona: 60 €)"}
+$("tot").style.whiteSpace="pre-line";$("tot").textContent=!cart.length?"":best?`Total con envío: ${eur(best.total)}\n${best.lines.join("\n")}`:"No se llega al pedido mínimo (Mercadona: 60 €)";
+$("one").replaceChildren();if(cart.length)S.forEach(s=>{let sum=0,miss=0;const det=document.createElement("details"),h=document.createElement("summary");det.append(h);
+items.forEach((it,i)=>{const p=it.all[s],l=document.createElement("p");if(p){sum+=p.p*it.q;l.textContent=`${it.q} × ${p.n}: ${eur(p.p*it.q)}${it.opts[s]?"":" (similar)"}`}else{miss++;l.textContent=`Sin equivalente: ${cart[i].n}`}det.append(l)});
+const[f,free,min]=F[s],env=free&&sum>=free?0:f;
+h.textContent=`${s}: `+(miss?`${eur(sum)} sin envío, faltan ${miss} productos`:sum<min?`${eur(sum)}, no llega al mínimo de ${eur(min)}`:`${eur(sum+env)} con envío`);$("one").append(det)})
+}
 S.forEach(s=>{const d=document.createElement("div");d.className="f";d.append(s+" ");[0,1].forEach(k=>{const i=document.createElement("input");i.type="number";i.value=F[s][k];i.oninput=()=>{F[s][k]=+i.value;draw()};d.append(i)});$("fees").append(d)});
 fetch("data.json").then(r=>r.json()).then(d=>{D=d.map(p=>({...p,w:words(p.n)})).filter(p=>p.up>0);$("c").append(new Option("Todas las categorías",""));[...new Set(D.map(p=>p.c))].sort().forEach(c=>$("c").append(new Option(c)));$("c").onchange=$("q").oninput=search;draw()}).catch(()=>$("res").textContent="Aún no hay precios: ejecuta «Actualizar precios» en GitHub.");
 </script></html>
